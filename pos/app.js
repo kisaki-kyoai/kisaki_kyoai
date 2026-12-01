@@ -12,6 +12,7 @@ let pendingCheckout = null;
 let customerWindow = null;
 let confirmedDisplay = null;
 let canWrite = false;
+let canCheckout = false;
 let loginInFlight = false;
 
 const checkoutKey = () => 'kisaki-checkout:' + config.projectId + ':' + auth.currentUser.uid;
@@ -28,19 +29,24 @@ function isAdmin(user, claims) {
 
 async function restoreSession(user) {
   const {claims} = await getIdTokenResult(user, true);
-  if (!isAdmin(user, claims) && claims.kisakiMember !== true) {
+  const memberRecord = isAdmin(user, claims) ? null : await getDocFromServer(doc(db, 'members', user.uid));
+  if (!isAdmin(user, claims) && !(memberRecord?.exists() && memberRecord.data().active === true)) {
     await signOut(auth);
     throw Error('このアカウントには利用権限がありません');
   }
   pendingCheckout = JSON.parse(localStorage.getItem(checkoutKey()) || 'null');
   canWrite = isAdmin(user, claims);
+  canCheckout = true;
+  $('logout').textContent = 'アカウント切替 / ログアウト';
   logged = true;
-  protectedAccess = false;
+  protectedAccess = canWrite;
   document.querySelectorAll('[data-page]').forEach(button => {
     const target = button.dataset.page;
-    button.disabled = !canWrite && (target === 'pos' || protectedPages.includes(target));
+    button.disabled = false;
+    if (!canWrite && protectedPages.includes(target)) button.title = '管理者アカウントへの切り替えが必要です';
+    else button.removeAttribute('title');
   });
-  show(pendingCheckout && canWrite ? 'pos' : 'home');
+  show(pendingCheckout ? 'pos' : 'home');
 }
 const yen=n=>Number(n).toLocaleString('ja-JP')+'円',esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const id=(k,s)=>`${k}|${s}`,lotId=(k,s,l)=>`${k}|${s}|${l}`,storeId=(store,k,s,l)=>encodeURIComponent(store)+'|'+lotId(k,s,l);
@@ -54,7 +60,15 @@ async function safeAction(fn){try{await fn()}catch(e){notice(e.message||'処理�
 const protectedPages=['sales','production','consignment','admin','expenses','settings'];
 function show(p){if(!logged){$('login').classList.remove('hidden');$('home').classList.add('hidden');$('workspace').classList.add('hidden');return}if(protectedPages.includes(p)&&!protectedAccess){notice('管理者認証が必要です',true);return}page=p;$('login').classList.add('hidden');$('home').classList.toggle('hidden',p!=='home');$('workspace').classList.toggle('hidden',p==='home');for(const name of ['pos','stock','sales','production','consignment','admin','expenses','settings'])$(name).classList.toggle('hidden',p!==name);$('pageTitle').textContent={pos:'POSレジ',stock:'在庫管理',sales:'売上管理',production:'製造管理',consignment:'委託販売管理',admin:'管理者専用',expenses:'経費管理',settings:'担当者・設定'}[p]||'';if(p==='home')refreshHome();else refreshPage();window.scrollTo(0,0)}
 async function stepUp() {
-  if (!canWrite) return false;
+  if (!canWrite) {
+    if (busy || checkoutInFlight || pendingCheckout) throw Error('会計を完了してください');
+    if (cart.length && !confirm('カートを破棄しますか？')) return false;
+    if (confirm('管理者アカウントに切り替えますか？')) {
+      await signOut(auth);
+      location.reload();
+    }
+    return false;
+  }
   const dialog = $('adminAuth');
   const password = $('adminPassword');
   password.value = '';
@@ -112,9 +126,10 @@ $('loginForm').addEventListener('submit', event => {
   })();
 });
 $('logout').onclick = () => safeAction(async () => {
-  if (checkoutInFlight || busy) throw Error('保存終了後にログアウトしてください');
+  if (checkoutInFlight || busy || pendingCheckout) throw Error('会計確認・保存終了後にログアウトしてください');
+  if (cart.length && !confirm('カートを破棄してアカウントを切り替えますか？')) return;
   await signOut(auth);
-  notice('ログアウトしました');
+  location.reload();
 });
 $('back').onclick = () => show('home');
 onAuthStateChanged(auth, user => {
@@ -123,7 +138,11 @@ onAuthStateChanged(auth, user => {
     return;
   }
   logged = false;
+  salesCache = []; salesOperators = []; salesConsignments = []; coPrices.clear();
+  for (const id of ['salesTable','salesSummary','productSales','scentSales','salesRanking','productionTable','coTable','paymentTable','expenseTable','expenseSummary','payerTable','operatorTable','financialSummary','saleDetailBody']) { if ($(id)) $(id).replaceChildren(); }
+  if ($('saleDetail')?.open) $('saleDetail').close();
   canWrite = false;
+  canCheckout = false;
   protectedAccess = false;
   pendingCheckout = null;
   cart = [];
@@ -248,7 +267,7 @@ $('cashKeypad').querySelectorAll('[data-cash-key]').forEach(button => {
   };
 });
 
-function renderCart(){const displayedCart=pendingCheckout?.items??cart;const total=displayedCart.reduce((n,x)=>n+kinds[x.kind][1]*x.qty,0);$('cart').innerHTML=displayedCart.length?displayedCart.map((x,i)=>`<div class="flex line"><div>${kinds[x.kind][0]} ×${x.qty}<div class="muted">${esc(x.s1)} ${x.kind==='set'?'＋'+esc(x.s2):''}</div></div><button data-remove="${i}">削除</button></div>`).join(''):'<p class="muted">商品を選択してください</p>';$('cart').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(checkoutInFlight||pendingCheckout)return;cart.splice(Number(b.dataset.remove),1);renderCart()});$('total').textContent=yen(total);const cash=pendingCheckout?.cash??Number($('cash').value);$('change').textContent=!pendingCheckout&&$('cash').value===''?'お釣り：—':cash>=total?'お釣り：'+yen(cash-total):'不足：'+yen(total-cash);$('checkout').textContent=pendingCheckout?'同じ取引を再試行':'会計を確定';$('checkout').disabled=!canWrite||busy||checkoutInFlight||!navigator.onLine||(!pendingCheckout&&(!cart.length||!$('operator').value||!Number.isSafeInteger(cash)||cash<total));$('checkPending').disabled=!pendingCheckout||checkoutInFlight||!navigator.onLine;$('operator').disabled=Boolean(pendingCheckout)||checkoutInFlight;$('cash').disabled=Boolean(pendingCheckout)||checkoutInFlight;$('pendingInfo').textContent=pendingCheckout?'確認待ち：'+pendingCheckout.id+' ／ '+pendingCheckout.operator+' ／ お預かり '+yen(pendingCheckout.cash):'';
+function renderCart(){const displayedCart=pendingCheckout?.items??cart;const total=displayedCart.reduce((n,x)=>n+kinds[x.kind][1]*x.qty,0);$('cart').innerHTML=displayedCart.length?displayedCart.map((x,i)=>`<div class="flex line"><div>${kinds[x.kind][0]} ×${x.qty}<div class="muted">${esc(x.s1)} ${x.kind==='set'?'＋'+esc(x.s2):''}</div></div><button data-remove="${i}">削除</button></div>`).join(''):'<p class="muted">商品を選択してください</p>';$('cart').querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(checkoutInFlight||pendingCheckout)return;cart.splice(Number(b.dataset.remove),1);renderCart()});$('total').textContent=yen(total);const cash=pendingCheckout?.cash??Number($('cash').value);$('change').textContent=!pendingCheckout&&$('cash').value===''?'お釣り：—':cash>=total?'お釣り：'+yen(cash-total):'不足：'+yen(total-cash);$('checkout').textContent=pendingCheckout?'同じ取引を再試行':'会計を確定';$('checkout').disabled=!canCheckout||busy||checkoutInFlight||!navigator.onLine||(!pendingCheckout&&(!cart.length||!$('operator').value||!Number.isSafeInteger(cash)||cash<total));$('checkPending').disabled=!pendingCheckout||checkoutInFlight||!navigator.onLine;$('operator').disabled=Boolean(pendingCheckout)||checkoutInFlight;$('cash').disabled=Boolean(pendingCheckout)||checkoutInFlight;$('pendingInfo').textContent=pendingCheckout?'確認待ち：'+pendingCheckout.id+' ／ '+pendingCheckout.operator+' ／ お預かり '+yen(pendingCheckout.cash):'';
   $('cashKeypad').disabled = $('cash').disabled;
   const hasCash = pendingCheckout || $('cash').value !== '';
   const validCash = hasCash && Number.isSafeInteger(cash) && cash >= 0 ? cash : null;
@@ -261,7 +280,7 @@ $('clearCart').onclick=()=>{if(checkoutInFlight||pendingCheckout)return;confirme
 async function refreshPos(){const [inventory,operators]=await Promise.all([records('inventory'),records('operators')]);const chosen=$('operator').value;$('operator').innerHTML='<option value="">担当者を選択</option>'+operators.sort((a,b)=>a.name.localeCompare(b.name,'ja')).map(o=>`<option value="${esc(o.name)}">${esc(o.name)}</option>`).join('');$('operator').value=chosen;$('operator').onchange=()=>{if(checkoutInFlight||pendingCheckout){notice('未確認の会計があるため担当者を変更できません',true);return}if(cart.length){cart=[];$('cash').value='';notice('担当者変更のためカートを初期化しました')}renderCart()};const map=Object.fromEntries(inventory.map(x=>[x.id,x.qty]));$('stockHint').textContent=Object.entries(required([{kind,s1,s2,qty:1}])).map(([k])=>`${k.replace('|','・')}：${map[k]||0}個`).join(' / ');renderCart()}
 $('addCart').onclick=()=>safeAction(async()=>{if(checkoutInFlight||pendingCheckout)throw Error('未確認の会計があります。先に会計状態を確認してください');const qty=Number($('qty').value);if(!validQty(qty)||qty>999)throw Error('数量が不正です');const item={kind,s1,s2,qty};const inv=Object.fromEntries((await records('inventory')).map(x=>[x.id,x.qty]));for(const [k,n] of Object.entries(required([...cart,item])))if((inv[k]||0)<n)throw Error(k+' の在庫が不足しています');confirmedDisplay=null;cart.push(item);renderCart()});
 $('checkout').onclick = () => safeAction(async () => {
-  if (!canWrite || busy || checkoutInFlight) return;
+  if (!canCheckout || busy || checkoutInFlight) return;
   ensureOnline();
   checkoutInFlight = true;
   renderCart();
@@ -274,7 +293,7 @@ $('checkout').onclick = () => safeAction(async () => {
       if (!operator || !items.length || !Number.isSafeInteger(cash) || cash < total) {
         throw Error('担当者・商品・お預かり金を確認してください');
       }
-      savePending({id: doc(collection(db, 'sales')).id, operator, items, total, cash,
+      savePending({id: auth.currentUser.uid + '_' + doc(collection(db, 'sales')).id, operator, items, total, cash,
         createdAt: now(), createdBy: auth.currentUser.uid});
     }
 
@@ -288,7 +307,12 @@ $('checkout').onclick = () => safeAction(async () => {
     await transact(async tx=>{const saleSnap=await tx.get(saleRef);if (saleSnap.exists()) {
       if (saleSnap.data().createdBy !== createdBy) throw Error('取引IDの所有者が一致しません');
       return;
-    }const invDocs=await Promise.all(keys.map(k=>tx.get(doc(db,'inventory',k))));for(let i=0;i<keys.length;i++)if((invDocs[i].data()?.qty||0)<needs[keys[i]])throw Error(keys[i]+'の在庫不足');const lotDocs=await Promise.all(lotRefs.map(ref=>tx.get(ref.ref)));const lotByKey={};for(const ld of lotDocs){if(!ld.exists())continue;const x=ld.data();(lotByKey[x.stockKey]??=[]).push({ref:ld.ref,...x})}const allocations={};const writes=[];for(const k of keys){let remaining=needs[k];allocations[k]=[];for(const x of (lotByKey[k]||[]).sort((a,b)=>a.date.localeCompare(b.date)||a.lot.localeCompare(b.lot))){const n=Math.min(remaining,x.qty);if(n>0){writes.push([x.ref,x.qty-n]);allocations[k].push({lot:x.lot,qty:n});remaining-=n}if(!remaining)break}if(remaining)throw Error(k+' のロット在庫不足')}for(let i=0;i<keys.length;i++)tx.update(doc(db,'inventory',keys[i]),{qty:invDocs[i].data().qty-needs[keys[i]]});for(const [ref,qty] of writes)tx.update(ref,{qty});tx.set(saleRef,{createdAt,createdBy,operator:operatorAtCheckout,items,total,cash,change:cash-total,allocations,voided:false})});
+    }const invDocs=await Promise.all(keys.map(k=>tx.get(doc(db,'inventory',k))));for(let i=0;i<keys.length;i++)if((invDocs[i].data()?.qty||0)<needs[keys[i]])throw Error(keys[i]+'の在庫不足');const lotDocs=await Promise.all(lotRefs.map(ref=>tx.get(ref.ref)));const lotByKey={};for(const ld of lotDocs){if(!ld.exists())continue;const x=ld.data();(lotByKey[x.stockKey]??=[]).push({ref:ld.ref,...x})}const allocations={};const writes=[];for(const k of keys){let remaining=needs[k];allocations[k]=[];for(const x of (lotByKey[k]||[]).sort((a,b)=>a.date.localeCompare(b.date)||a.lot.localeCompare(b.lot))){const n=Math.min(remaining,x.qty);if(n>0){writes.push([x.ref,x.qty-n]);allocations[k].push({lot:x.lot,qty:n});remaining-=n}if(!remaining)break}if(remaining)throw Error(k+' のロット在庫不足')}const changes = {};
+    for(let i=0;i<keys.length;i++) changes['inventory/'+keys[i]]={before:invDocs[i].data().qty,after:invDocs[i].data().qty-needs[keys[i]],key:keys[i]};
+    for(const [ref,qty] of writes){const old=lotDocs.find(x=>x.ref.path===ref.path).data();changes[ref.path]={before:old.qty,after:qty,key:old.stockKey};}
+    if(!canWrite && (Object.keys(changes).length>8 || items.length>8)) throw Error('社員会計は明細8行・在庫更新8件までです。管理者に相談してください。');
+    for(const [path,c] of Object.entries(changes)) tx.update(doc(db,path),{qty:c.after,lastSale:id});
+    tx.set(saleRef,{createdAt,createdBy,operator:operatorAtCheckout,items,total,cash,change:cash-total,allocations,voided:false,changes,changeKeys:Object.keys(changes)})});
     finishCheckout('会計を保存しました：' + yen(total) + ' ／ 取引ID：' + id);
     await refreshPos();
   } catch (error) {
@@ -325,7 +349,7 @@ $('salesSummary').innerHTML=`<p class="big">${yen(total)}</p><p>会計件数：$
 $('productSales').innerHTML=table(['商品','販売数','売上金額'],Object.entries(product).map(([k,x])=>[kinds[k][0],x.qty+(k==='set'?'組':'個'),yen(x.amount)]));$('scentSales').innerHTML=table(['香り','化粧水','クリーム','合計'],scents.map(s=>[esc(s),scentTotals[id('lotion',s)]||0,scentTotals[id('cream',s)]||0,(scentTotals[id('lotion',s)]||0)+(scentTotals[id('cream',s)]||0)]));
 const ranks=new Map(salesOperators.map(n=>[n,{name:n,total:0,count:0,qty:0}]));for(const s of salesCache.filter(s=>!s.voided&&(!month||salesMonthOf(s.createdAt)===month))){const name=s.operator||'未設定';if(!ranks.has(name))ranks.set(name,{name,total:0,count:0,qty:0});const r=ranks.get(name);r.total+=Number(s.total||0);r.count++;r.qty+=(s.items||[]).reduce((n,i)=>n+Number(i.qty||0),0)}const ranked=[...ranks.values()].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ja'));$('salesRanking').innerHTML=table(['順位','販売員','売上金額','販売点数','会計件数'],ranked.map((r,i)=>[ranked.findIndex(x=>x.total===r.total)+1,esc(r.name),yen(r.total),r.qty,r.count]));
 $('salesTable').innerHTML=table(['日時','担当者','金額','状態','操作'],sales.map(s=>[esc(salesDate(s.createdAt)),esc(s.operator),yen(s.total),s.voided?'取消済':'有効',`<button data-detail="${esc(s.id)}">明細</button> `+(s.voided?'':`<button data-void="${esc(s.id)}">取消</button>`)]));$('salesTable').querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>showSaleDetail(sales.find(s=>s.id===b.dataset.detail)));
-$('salesTable').querySelectorAll('[data-void]').forEach(b=>b.onclick=()=>safeAction(async()=>{if(!confirm('この会計を取り消しますか？'))return;const saleRef=doc(db,'sales',b.dataset.void);await transact(async tx=>{const saleSnap=await tx.get(saleRef);if(!saleSnap.exists()||saleSnap.data().voided)throw Error('取消済みです');const sale=saleSnap.data(),changes=required(sale.items),invRefs=Object.keys(changes).map(k=>doc(db,'inventory',k)),lotEntries=Object.entries(sale.allocations||{}).flatMap(([k,arr])=>arr.map(a=>({ref:doc(db,'lots',lotId(...k.split('|'),a.lot)),qty:a.qty})));const invSnaps=await Promise.all(invRefs.map(r=>tx.get(r))),lotSnaps=await Promise.all(lotEntries.map(a=>tx.get(a.ref)));for(let i=0;i<invRefs.length;i++)tx.update(invRefs[i],{qty:(invSnaps[i].data()?.qty||0)+changes[Object.keys(changes)[i]]});for(let i=0;i<lotEntries.length;i++)tx.update(lotEntries[i].ref,{qty:(lotSnaps[i].data()?.qty||0)+lotEntries[i].qty});tx.update(saleRef,{voided:true,voidedAt:now()})});notice('会計を取り消しました');await refreshSales()}))
+$('salesTable').querySelectorAll('[data-void]').forEach(b=>b.onclick=()=>safeAction(async()=>{if(!confirm('この会計を取り消しますか？'))return;const saleRef=doc(db,'sales',b.dataset.void);await transact(async tx=>{const saleSnap=await tx.get(saleRef);if(!saleSnap.exists()||saleSnap.data().voided)throw Error('取消済みです');const sale=saleSnap.data(),changes=required(sale.items),invRefs=Object.keys(changes).map(k=>doc(db,'inventory',k)),lotEntries=sale.changes?Object.entries(sale.changes).filter(([path])=>path.startsWith('lots/')).map(([path,c])=>({ref:doc(db,path),qty:c.before-c.after})):Object.entries(sale.allocations||{}).flatMap(([k,arr])=>arr.map(a=>({ref:doc(db,'lots',lotId(...k.split('|'),a.lot)),qty:a.qty})));const invSnaps=await Promise.all(invRefs.map(r=>tx.get(r))),lotSnaps=await Promise.all(lotEntries.map(a=>tx.get(a.ref)));for(let i=0;i<invRefs.length;i++)tx.update(invRefs[i],{qty:(invSnaps[i].data()?.qty||0)+changes[Object.keys(changes)[i]]});for(let i=0;i<lotEntries.length;i++)tx.update(lotEntries[i].ref,{qty:(lotSnaps[i].data()?.qty||0)+lotEntries[i].qty});tx.update(saleRef,{voided:true,voidedAt:now()})});notice('会計を取り消しました');await refreshSales()}))
 }
 function showSaleDetail(s){if(!s)return;const allocations=Object.entries(s.allocations||{}).flatMap(([k,arr])=>arr.map(x=>[esc((kinds[k.split('|')[0]]?.[0]||k.split('|')[0])+'・'+k.split('|')[1]),esc(x.lot),x.qty]));$('saleDetailBody').innerHTML=`<p>${esc(salesDate(s.createdAt))} ／ ${esc(s.operator)} ／ ${s.voided?'取消済':'会計完了'}</p><div class="scroll">${table(['商品・香り','数量','単価','金額'],(s.items||[]).map(i=>[esc(itemLabel(i)),i.qty,yen(itemPrice(i)),yen(itemPrice(i)*i.qty)]))}</div><p class="big">合計 ${yen(s.total)}</p><p>お預かり ${yen(s.cash)} ／ お釣り ${yen(s.change)}</p><h3>ロット別出庫明細</h3><div class="scroll">${table(['商品・香り','ロット','数量'],allocations)}</div><p class="muted">取引ID：${esc(s.id)}</p>`;$('saleDetail').showModal()}
 for(const k of ['salesMonth','salesOperator','salesKind'])$(k).onchange=renderSales;
