@@ -1,8 +1,124 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>絹彩喜｜説明資料</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f8f6f9;color:#30283c;font:16px system-ui,sans-serif}header{background:#453a56;color:white;padding:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}header strong{flex:1}main{max-width:1100px;margin:auto;padding:20px}button,a.link{font:inherit;cursor:pointer;border:1px solid #ded6e4;border-radius:10px;background:white;color:#453a56;padding:13px;text-decoration:none;display:inline-block}header button,header a.link{padding:9px}button:focus-visible,a:focus-visible{outline:3px solid #b08a55}h1{font-size:26px}h2{font-size:22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.grid button{text-align:left;min-height:90px;font-weight:bold}.grid small{display:block;font-weight:normal;margin-top:8px;color:#746d7a}.panel{background:white;border:1px solid #e9e5ed;border-radius:15px;padding:20px;margin:12px 0}.muted{color:#746d7a;font-size:14px}img{width:100%;max-height:72vh;object-fit:contain}nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center} [hidden]{display:none!important}.primary{background:#634e77;color:white}.demo{background:#fff4d7;padding:12px;border-radius:8px}body.present header,body.present #navigation{display:none}#exitPresent{position:fixed;right:12px;bottom:12px;z-index:10}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #eee}</style></head><body><header><strong>KISAKI / 説明資料</strong><a class="link" href="../">統合管理・POSへ</a><button id="offline">資料を端末に保存</button><button id="present">全画面表示</button></header><main><p id="status" role="status" class="muted"></p><section id="modes"><h1>閲覧モードを選択</h1><div class="grid"><button data-mode="public">一般来場者向け<small>商品・香り・企業紹介</small></button><button data-mode="judge">審査員向け<small>開発背景・市場調査・デジタル経営</small></button></div></section><section id="menu" hidden><nav><button id="switch">← モード選択</button><strong id="modeTitle"></strong></nav><h1>説明資料一覧</h1><div class="grid" id="tiles"></div></section><section id="viewer" hidden><nav id="navigation"><button id="back">← 資料一覧</button><button id="prev">前へ</button><button id="next">次へ</button><span id="count"></span></nav><article class="panel" id="content"></article></section></main><button id="exitPresent" hidden>全画面を終了</button><script>
-'use strict';const $=id=>document.getElementById(id);const items=[
-['会社紹介',1],['貴族時間・4種類の香り',2],['群馬とシルク',3],['肌悩みと開発背景',4,'judge'],['市場調査：全体',5,'judge'],['市場調査：注目項目',6,'judge'],['商品・価格','product'],['提携企業',8],['スキンケアについての質問',9],['全成分','ingredients'],['フィブロイン','fibroin'],['絹彩喜の理念','concept'],['弊社の強み','strength'],['公式ホームページ','hp'],['自社開発POSレジ','pos','judge'],['統合管理システム','management','judge'],['活動報告','reports'],['販売店舗','stores']];let mode='',active=[],index=0;const sections=['modes','menu','viewer'];function screen(id){sections.forEach(s=>$(s).hidden=s!==id);window.scrollTo(0,0)}function choose(m){mode=m;active=items.filter(x=>m==='judge'||x[2]!=='judge');$('modeTitle').textContent=m==='judge'?'審査員向け':'一般来場者向け';$('tiles').replaceChildren(...active.map((x,i)=>{const b=document.createElement('button');b.textContent=x[0];b.onclick=()=>show(i);return b}));screen('menu')}
-const pages={product:`<h2>貴族時間</h2><img src="page-2.png" alt="4種類の香り"><p>シルク由来の保湿成分を取り入れたコンパクトサイズの化粧水とクリーム。</p><table><tr><th>化粧水 20mL</th><td>650円</td></tr><tr><th>クリーム 5g</th><td>650円</td></tr><tr><th>セット</th><td>1,200円</td></tr></table><p class="muted">肌に合わない場合は使用を中止してください。</p>`,ingredients:`<h2>全成分</h2><h3>化粧水</h3><p>シルク抽出液、香料</p><h3>クリーム</h3><p>シルク抽出液、白色ワセリン、タルク、ミネラルオイル、香料</p><p>シルク抽出液：保湿成分／白色ワセリン・ミネラルオイル：皮膚の保護・水分蒸散の抑制／タルク：使用感の調整／香料：香り付け</p>`,fibroin:`<h2>フィブロイン</h2><p>シルクを構成するタンパク質の一つ。アミノ酸から構成され、絹彩喜ではシルク由来の保湿成分に着目しています。</p><a class="link" href="/fibroin/" target="_blank" rel="noopener">公式HPの解説を見る</a>`,concept:`<h2>絹彩喜の理念</h2><h3>肌の弱さをあきらめの理由にさせない</h3><p>肌悩みを持つ方のスキンケアの選択肢を広げることを目指します。</p>`,strength:`<h2>弊社の強み</h2><p>群馬とシルクのつながりを活かした商品開発、提携企業との連携、コンパクトサイズと香りの選択肢、デジタル技術を活用した運営。</p>`,hp:`<h2>公式ホームページ</h2><p>商品情報、活動報告、成分解説、販売店舗の情報を発信する自社サイト。</p><a class="link" href="/" target="_blank" rel="noopener">実際のHPを見る</a>`,reports:`<h2>活動報告</h2><p>商品開発や企業連携などの活動を紹介しています。</p><a class="link" href="/reports/" target="_blank" rel="noopener">活動報告一覧</a>`,stores:`<h2>販売店舗</h2><a class="link" href="/stores/" target="_blank" rel="noopener">販売店舗一覧</a>`,pos:`<h2>自社開発POSレジ</h2><p>本番と同じ商品画像を使用した会計デモです。</p><div class="demo">実演専用：本番データへの接続・保存は行いません。</div><p><a class="link" href="demo.html?view=pos">POSレジを操作する</a></p>`,management:`<h2>統合管理システム</h2><p>販売・製造・在庫・会計の情報を一元管理します。</p><p>2026年12月1日時点の実データを閲覧できます。売上は仮データです。</p><a class="link" href="demo.html">統合管理システムを開く</a>`};
-function show(i){index=i;const [title,key]=active[i];$('content').innerHTML=typeof key==='number'?`<img src="page-${key}.png" alt="${title}">`:pages[key];$('count').textContent=`${i+1} / ${active.length}`;$('prev').disabled=i===0;$('next').disabled=i===active.length-1;screen('viewer');}
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>choose(b.dataset.mode));$('switch').onclick=()=>screen('modes');$('back').onclick=()=>screen('menu');$('prev').onclick=()=>{if(index>0)show(index-1)};$('next').onclick=()=>{if(index+1<active.length)show(index+1)};$('present').onclick=()=>{document.body.classList.add('present');$('exitPresent').hidden=false};$('exitPresent').onclick=()=>{document.body.classList.remove('present');$('exitPresent').hidden=true};$('offline').onclick=async()=>{try{if(!('serviceWorker'in navigator))throw Error('このブラウザは非対応です');const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./'});const worker=reg.installing||reg.waiting||reg.active;if(worker.state!=='activated')await new Promise((resolve,reject)=>{worker.addEventListener('statechange',()=>{if(worker.state==='activated')resolve();if(worker.state==='redundant')reject(Error('保存失敗'))});if(worker.state==='activated')resolve()});$('status').textContent='主要資料の保存完了。機内モードで閲覧を確認してください。HPへの外部リンクは通信が必要です。'}catch(e){$('status').textContent='保存できませんでした：'+e.message}};
-</script></body></html>
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>絹彩喜｜説明資料</title>
+<style>
+*{box-sizing:border-box}html{scroll-snap-type:y proximity;scroll-padding-top:5rem}body{margin:0;background:#f8f6f9;color:#30283c;font:16px/1.7 system-ui,sans-serif}header{position:sticky;top:0;z-index:2;background:#453a56;color:white;padding:.65rem 1rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}header strong{margin-right:auto}button,a.action{font:inherit;cursor:pointer;border:1px solid #ded6e4;border-radius:9px;background:white;color:#453a56;padding:.45rem .8rem;text-decoration:none;display:inline-block}main{max-width:1150px;margin:auto;padding:0 1rem}h1,h2{line-height:1.25}h2{font-size:clamp(1.5rem,4vw,2.5rem);margin:.4rem 0} p{margin:.5rem 0 1rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.65rem}.grid button{min-height:65px;text-align:left}.slide{scroll-snap-align:start;min-height:calc(100svh - 5rem);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:1rem clamp(.5rem,3vw,2rem);border-bottom:1px solid #ded6e4}.slide img{display:block;width:100%;max-height:calc(100svh - 13rem);object-fit:contain;background:white;border-radius:10px}.position{font-size:.85rem;color:#655d70}nav{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.slide nav{margin-top:.8rem}table{border-collapse:collapse}th,td{padding:.55rem .9rem;border-bottom:1px solid #ded6e4;text-align:left}[hidden]{display:none!important}body.present header{display:none}body.present .slide{min-height:100svh}body.present{padding-bottom:3rem}#exit{position:fixed;right:.65rem;bottom:.65rem;z-index:3}@media(max-width:600px){html{scroll-padding-top:8rem}.slide{min-height:calc(100svh - 8rem)}}
+</style>
+<header><strong>KISAKI / 説明資料</strong><a class="action" href="../">統合管理・POSへ</a><button id="list" hidden>資料一覧</button><button id="offline">端末に保存</button><button id="present" hidden>全画面表示</button></header>
+<main>
+<p id="status" role="status" hidden></p>
+<section id="modes"><h1>閲覧モード</h1><div class="grid"><button data-mode="public">一般来場者向け<br>商品・香り・企業紹介</button><button data-mode="judge">審査員向け<br>開発背景・市場調査・デジタル経営</button></div></section>
+<section id="menu" hidden><button id="switch">← モード選択</button><h1 id="title"></h1><div class="grid" id="tiles"></div></section>
+<section id="viewer" aria-label="説明資料" hidden></section>
+</main>
+<button id="exit" hidden>全画面を終了</button>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const items = [
+  ['会社紹介',1],['貴族時間・4種類の香り',2],['群馬とシルク',3],
+  ['肌悩みと開発背景',4,true],['市場調査：全体',5,true],['市場調査：注目項目',6,true],
+  ['商品・価格','product'],['提携企業',8],['スキンケアについての質問',9],
+  ['全成分','ingredients'],['フィブロイン','fibroin'],['絹彩喜の理念','concept'],
+  ['弊社の強み','strength'],['公式ホームページ','hp'],['自社開発POSレジ','pos',true],
+  ['統合管理システム','management',true],['活動報告','reports'],['販売店舗','stores']
+];
+const pages = {
+  product: '<p>群馬県産シルク由来の保湿成分を取り入れた化粧水とクリーム。セットではそれぞれの香りを選べます。</p><table><tr><th scope="row">化粧水 20 mL</th><td>650円</td></tr><tr><th scope="row">クリーム 5 g</th><td>650円</td></tr><tr><th scope="row">化粧水＋クリーム</th><td>1,200円</td></tr></table><p>価格は税別です。肌に合わない場合は使用を中止してください。</p>',
+  ingredients: '<h3>化粧水</h3><p>シルク抽出液、香料</p><h3>クリーム</h3><p>シルク抽出液、白色ワセリン、タルク、ミネラルオイル、香料</p>',
+  fibroin: '<p>フィブロインは、シルクを構成するたんぱく質の一つです。絹彩喜ではシルク由来の保湿成分に着目しました。化粧水20 mLに使うシルクは繭約7個分です。</p><a class="action" href="https://kisaki-kyoai.com/fibroin/">公式HPの解説</a>',
+  concept: '<h3>肌の弱さをあきらめの理由にさせない</h3><p>肌悩みを持つ方のスキンケアの選択肢を広げることを目指します。</p>',
+  strength: '<p>群馬のシルクを活かした商品開発と株式会社ラヴィドールとの連携。試しやすいサイズと4種類の香りに加え、販売や在庫の管理にもデジタル技術を取り入れています。</p>',
+  hp: '<a class="action" href="https://kisaki-kyoai.com/">絹彩喜の公式サイト</a>',
+  reports: '<a class="action" href="https://kisaki-kyoai.com/reports/">活動報告一覧</a>',
+  stores: '<a class="action" href="https://kisaki-kyoai.com/stores/">販売店舗一覧</a>',
+  pos: '<p>商品の選択、カートへの追加、お預かり金の入力からお釣りの計算まで試せます。</p><a class="action" href="demo.html?view=pos">POSレジのデモを開く</a>',
+  management: '<p>販売・製造・在庫・経費を一つの画面から管理します。デモでは2026年12月1日時点の記録を閲覧できます。売上は仮データです。</p><a class="action" href="demo.html">統合管理システムのデモを開く</a>'
+};
+function exitPresentation() {
+  document.body.classList.remove('present');
+  $('exit').hidden = true;
+}
+function screen(id) {
+  for (const name of ['modes','menu','viewer']) $(name).hidden = name !== id;
+  $('list').hidden = $('present').hidden = id !== 'viewer';
+  if (id !== 'viewer') exitPresentation();
+  window.scrollTo(0,0);
+}
+function openSlide(index) {
+  screen('viewer');
+  $('slide-' + index).scrollIntoView({block:'start'});
+}
+function choose(mode) {
+  const active = items.filter(item => mode === 'judge' || !item[2]);
+  $('title').textContent = mode === 'judge' ? '審査員向け資料' : '一般来場者向け資料';
+  $('tiles').replaceChildren(...active.map(([title], index) => {
+    const button = document.createElement('button');
+    button.textContent = title;
+    button.onclick = () => openSlide(index);
+    return button;
+  }));
+  $('viewer').replaceChildren(...active.map(([title,key], index) => {
+    const slide = document.createElement('article');
+    slide.className = 'slide';
+    slide.id = 'slide-' + index;
+    const content = typeof key === 'number' ? '<img src="page-' + key + '.png" alt="' + title + '">' : pages[key];
+    const prev = index > 0 ? '<a class="action" href="#slide-' + (index-1) + '">↑ 前へ</a>' : '';
+    const next = index+1 < active.length ? '<a class="action" href="#slide-' + (index+1) + '">↓ 次へ</a>' : '<button type="button">資料一覧へ</button>';
+    slide.innerHTML = '<span class="position">' + (index+1) + ' / ' + active.length + '</span><h2>' + title + '</h2>' + content + '<nav aria-label="資料の移動">' + prev + next + '</nav>';
+    const end = slide.querySelector('button');
+    if (end) end.onclick = () => screen('menu');
+    return slide;
+  }));
+  screen('menu');
+}
+document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => choose(button.dataset.mode));
+$('switch').onclick = () => screen('modes');
+$('list').onclick = () => screen('menu');
+$('present').onclick = () => {
+  document.body.classList.add('present');
+  $('exit').hidden = false;
+};
+$('exit').onclick = exitPresentation;
+document.addEventListener('keydown', event => { if (event.key === 'Escape') exitPresentation(); });
+function restoreFromDemo() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('mode') === 'judge') {
+    choose('judge');
+    if (params.has('slide') && $('slide-' + params.get('slide'))) openSlide(Number(params.get('slide')));
+  }
+}
+$('viewer').addEventListener('click', event => {
+  const link = event.target.closest('a[href^="demo.html"]');
+  if (!link) return;
+  const url = new URL(link.href);
+  url.searchParams.set('slide', event.target.closest('.slide').id.slice(6));
+  link.href = url.href;
+});
+$('offline').onclick = async () => {
+  const status = $('status');
+  status.hidden = false;
+  status.textContent = '資料を保存しています…';
+  try {
+    if (!navigator.serviceWorker) throw new Error('HTTPSでページを開いてください');
+    const registration = await navigator.serviceWorker.register('./sw.js');
+    const worker = registration.installing || registration.waiting || registration.active;
+    if (!worker) throw new Error('保存を開始できませんでした');
+    if (worker.state !== 'activated') await new Promise((resolve, reject) => {
+      function verify() {
+        if (worker.state === 'activated') resolve();
+        if (worker.state === 'redundant') reject(new Error('資料を読み込めませんでした'));
+      }
+      worker.addEventListener('statechange', verify);
+      verify();
+    });
+    status.textContent = '資料を保存しました。公式サイトとデモの商品画像には通信が必要です。';
+  } catch (error) {
+    status.textContent = '保存できませんでした。' + error.message;
+  }
+};
+restoreFromDemo();
+</script>
+</html>

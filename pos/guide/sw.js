@@ -1,1 +1,14 @@
-const CACHE='kisaki-guide-20261201-3';const ASSETS=['./','./index.html','./demo.html',...[1,2,3,4,5,6,8,9].map(n=>`./page-${n}.png`)];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return;e.respondWith(fetch(e.request).catch(async()=>{const c=await caches.open(CACHE);return await c.match(e.request,{ignoreSearch:true})||Response.error()}))});
+'use strict';
+const cacheName = 'kisaki-vertical-materials-v1';
+const files = ['./','./index.html','./demo.html',...[1,2,3,4,5,6,8,9].map(n => './page-' + n + '.png')];
+self.addEventListener('install', event => event.waitUntil(
+  caches.open(cacheName).then(cache => cache.addAll(files)).then(() => self.skipWaiting())
+));
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET' || !event.request.url.startsWith(self.registration.scope)) return;
+  event.respondWith(fetch(event.request).catch(async () => {
+    const cache = await caches.open(cacheName);
+    return await cache.match(event.request, {ignoreSearch:true}) || Response.error();
+  }));
+});
