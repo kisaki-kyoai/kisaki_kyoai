@@ -1,43 +1,124 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#453a56"><title>絹彩喜 統合管理</title><style>:root{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;color:#292532;background:#f8f6f9}*{box-sizing:border-box}body{margin:0}header{background:#453a56;color:white;padding:18px;display:flex;justify-content:space-between;align-items:center}main{max-width:1050px;margin:auto;padding:16px}button,input,select{font:inherit}button{border:0;border-radius:10px;padding:12px 16px;cursor:pointer;background:#e9e3ed;color:#30283c}button.primary{background:#634e77;color:white}button:disabled{opacity:.45}input,select{width:100%;border:1px solid #cfc8d5;border-radius:8px;padding:11px;background:white}label{display:block;margin:10px 0 5px;font-weight:600}.panel{background:white;border:1px solid #e9e5ed;border-radius:15px;padding:17px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.tiles button{min-height:100px;background:white;border:1px solid #e9e5ed;text-align:left;font-weight:700}.hidden{display:none!important}.flex{display:flex;gap:9px;align-items:center;justify-content:space-between}.muted{color:#746d7a;font-size:13px}.danger{color:#a12d42}.good{color:#246f4b}.big{font-size:28px;font-weight:700}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:9px;border-bottom:1px solid #eee;text-align:left}th{background:#f5f2f6}.products{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.products button{min-height:80px;font-weight:700}.products button.active{background:#634e77;color:white}.scent{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.scent button.active{background:#634e77;color:white}.line{padding:10px 0;border-bottom:1px solid #eee}.notice{padding:12px;background:#fff4d7;border-radius:9px}h2{margin:5px 0 14px;font-size:20px}h3{font-size:17px}@media(max-width:650px){.tiles{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}main{padding:10px}header{font-size:14px}}
-.scent button{display:flex;align-items:center;gap:8px;min-width:0;min-height:64px;padding:8px;border:2px solid transparent;background:#f1edf5;text-align:left;overflow-wrap:anywhere}
-.scent button.active{border-color:#634e77;background:#ede6f4;color:#292532}
-.scent img{width:clamp(32px,5vw,44px);height:52px;flex:none;object-fit:contain;background:#fff;border-radius:8px}
-.qty-row{margin:12px 0}.qty-row label{margin:0}.qty-controls{display:flex;align-items:center;gap:6px}.qty-controls button{min-width:44px;min-height:44px}.qty-controls input{width:68px;text-align:center}
-
-.cash-keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:0;padding:0;margin:10px 0;max-width:420px}.cash-keypad button{min-height:48px;font-weight:700}
-
-.register-status{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px}
-.network-status{background:#e6e4e9;color:#453a56;border-radius:999px;padding:4px 9px;font-size:13px;white-space:nowrap}
-.network-status.is-online{background:#d9f5e5;color:#165d39}
-#registerClock{font-variant-numeric:tabular-nums;white-space:nowrap}
-.register-version{white-space:nowrap;color:#eee6f6}
-@media(max-width:490px){header{flex-wrap:wrap;gap:8px}.register-status{justify-content:flex-start}}
-
-#home .main-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
-#home .main-tiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:175px;background:white;border:1px solid #d8d5dc;border-radius:15px;color:#292532;min-width:0}
-#home .main-tiles svg{width:48px;height:48px}
-#home .main-tiles strong{font-size:25px}
-#home .main-tiles small{font-size:13px;color:#746d7a}
-#home .sub-tiles button{min-height:95px;font-size:20px;text-align:center;border:1px solid #d8d5dc;border-radius:12px}
-#home .main-tiles button:active,#home .sub-tiles button:active{background:#f0eef2}
-@media(max-width:650px){#home .main-tiles strong{font-size:22px}#home .sub-tiles button{font-size:18px}}
-</style><header><div><small>KISAKI / MANAGEMENT SYSTEM</small><div><strong>絹彩喜｜統合管理システム</strong></div></div><div class="register-status"><span id="network" class="network-status" role="status">接続確認中</span><time id="registerClock" aria-label="現在時刻">--:--:--</time><small class="register-version">v2026.12.01.2</small></div></header><main><div id="message" role="status"></div><section id="login" class="panel" style="max-width:440px;margin:50px auto"><h2>ログイン</h2><form id="loginForm"><label for="loginId">メールアドレス</label><input id="loginId" type="email" required autocomplete="username"><label>ログイン用パスワード</label><input id="loginPw" type="password" required autocomplete="current-password"><button id="loginButton" class="primary" style="width:100%" disabled>ログイン</button><p id="loginError" role="status">ログイン機能を読み込んでいます…</p></form><noscript>ログインするにはJavaScriptを有効にしてください。</noscript><p class="muted">Firebaseに登録されたアカウントでログインします。</p></section><section id="home" class="hidden"><div class="flex"><h2>ホーム</h2><button id="logout">ログアウト</button></div><div id="stats" class="grid"></div><div class="panel"><h2>管理メニュー</h2>
-<div class="main-tiles">
-<button data-page="pos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l3 13h11l3-10H6"/><circle cx="9" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg><strong>POSレジ</strong><small>販売・会計</small></button>
-<button type="button" onclick="location.href='./guide/'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5C9 2 5 2 2 3v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-3-1-7-1-10 2zM12 5v16"/></svg><strong>説明資料</strong><small>接客・審査対応</small></button>
-</div>
-<div class="tiles sub-tiles"><button data-page="sales">売上管理</button><button data-page="stock">在庫確認</button><button data-page="production">製造管理</button><button data-page="consignment">委託販売</button><button data-page="admin">管理者専用</button></div></div><p class="muted">オンライン優先。通信障害時は安全のため会計確定を停止します。復旧後に再開してください。</p></section><section id="workspace" class="hidden"><div class="flex"><button id="back">← ホーム</button><h2 id="pageTitle"></h2></div><div id="pos" class="hidden"><div class="panel"><h2>販売担当者</h2><div class="grid"><div><select id="operator"><option value="">担当者を選択</option></select></div><button id="operatorLogout">担当者ログアウト</button></div></div><div class="panel"><h2>商品を選択</h2><div class="products"><button data-kind="lotion">化粧水<br>650円</button><button data-kind="cream">クリーム<br>650円</button><button data-kind="set" class="active">セット<br>1,200円</button></div><div class="grid"><div><label id="firstScentLabel">化粧水の香り</label><div id="scent1" class="scent"></div></div><div id="second"><label>クリームの香り</label><div id="scent2" class="scent"></div></div></div><div class="flex qty-row"><label for="qty">数量</label><div class="qty-controls"><button id="qtyMinus" type="button" aria-label="数量を減らす">−</button><input id="qty" type="number" value="1" min="1" max="999" inputmode="numeric"><button id="qtyPlus" type="button" aria-label="数量を増やす">＋</button></div></div><p id="stockHint" class="muted"></p><button class="primary" id="addCart">＋ カートに追加</button></div><div class="panel"><h2>お会計</h2><div id="cart"></div><div class="flex"><strong>合計</strong><strong class="big" id="total">0円</strong></div><div class="flex"><label for="cash">お預かり金</label><button type="button" id="openCustomer">客面表示を開く</button></div><div class="products"><button data-cash="exact">ちょうど</button><button data-cash="1000">1,000円</button><button data-cash="5000">5,000円</button></div><input id="cash" type="number" min="0" inputmode="numeric" placeholder="金額を入力"><fieldset id="cashKeypad" class="cash-keypad" aria-label="お預かり金の数字キー"><button type="button" data-cash-key="1">1</button><button type="button" data-cash-key="2">2</button><button type="button" data-cash-key="3">3</button><button type="button" data-cash-key="4">4</button><button type="button" data-cash-key="5">5</button><button type="button" data-cash-key="6">6</button><button type="button" data-cash-key="7">7</button><button type="button" data-cash-key="8">8</button><button type="button" data-cash-key="9">9</button><button type="button" data-cash-key="clear">クリア</button><button type="button" data-cash-key="0">0</button><button type="button" data-cash-key="backspace">1桁削除</button></fieldset><p id="change"></p><button class="primary" id="checkout">会計を確定</button><button id="clearCart">カートを空にする</button><p id="pendingInfo" role="status"></p><button id="checkPending" type="button">会計状態を確認</button></div></div><div id="stock" class="hidden"><div class="panel"><h2>自社在庫（香り別）</h2><div id="stockTable" class="scroll"></div><h3>ロット別在庫</h3><div id="lotTable" class="scroll"></div></div></div><div id="sales" class="hidden"><div class="panel"><h2>売上管理</h2><div class="grid"><div><label for="salesMonth">対象月（空欄で全期間）</label><input type="month" id="salesMonth"></div><div><label for="salesOperator">販売員</label><select id="salesOperator"><option value="">全員</option></select></div><div><label for="salesKind">商品（会計単位）</label><select id="salesKind"><option value="">全商品</option><option value="lotion">化粧水単品</option><option value="cream">クリーム単品</option><option value="set">セット</option></select></div></div><p><button id="salesReload">更新</button> <button id="exportSales">明細CSV出力</button></p><div id="salesSummary"></div></div><div class="panel"><h2>商品別販売実績</h2><div id="productSales" class="scroll"></div><h3>香り別販売数量（セットを含む）</h3><div id="scentSales" class="scroll"></div></div><div class="panel"><h2>販売員別ランキング</h2><p class="muted">対象月の全販売員・全商品／売上金額順</p><div id="salesRanking" class="scroll"></div></div><div class="panel"><h2>会計履歴</h2><div id="salesTable" class="scroll"></div></div></div><div id="production" class="hidden"><div class="panel"><h2>製造登録</h2><form id="productionForm"><div class="grid"><div><label>製造日</label><input id="prodDate" type="date" required></div><div><label>商品</label><select id="prodKind"><option value="lotion">化粧水</option><option value="cream">クリーム</option></select></div><div><label>香り</label><select id="prodScent"></select></div><div><label>数量</label><input id="prodQty" type="number" min="1" required></div><div><label>ロット番号</label><input id="prodLot" required maxlength="60"></div><div><label>製造担当者</label><input id="prodOperator" required maxlength="60"></div></div><button class="primary">製造を登録</button></form><h3>製造履歴</h3><div id="productionTable" class="scroll"></div></div></div><div id="consignment" class="hidden"><div class="panel"><h2>委託販売</h2><p class="muted">納品は売上に計上せず、店舗からの販売報告を売上として計上します。</p><form id="coPriceForm"><h3>店舗登録・価格設定</h3><label>店舗名</label><input id="priceStore" list="coStores" maxlength="80" required><datalist id="coStores"></datalist><div id="coPriceGrid" class="scroll"></div><button class="primary">価格を保存</button></form><hr><form id="consignForm"><h3>一括取引登録</h3><div class="grid"><div><label>店舗名</label><input id="coStore" list="coStores" required maxlength="80"></div><div><label>区分</label><select id="coType"><option value="delivery">納品</option><option value="sale">販売報告</option><option value="return">返品</option></select></div><div><label>日付</label><input id="coDate" type="date" required></div><div><label>備考</label><input id="coNote" maxlength="120"></div></div><div id="coGrid" class="scroll"></div><details><summary>セットの数量入力（香りの組み合わせ別）</summary><div id="coSets" class="scroll"></div></details><p id="coPreview"></p><button id="coSubmit" class="primary">一括登録</button></form><h3>店舗別在庫・履歴</h3><div id="coTable" class="scroll"></div></div><div class="panel"><h2>委託先からの入金</h2><form id="paymentForm"><div class="grid"><div><label>店舗名</label><input id="payStore" list="coStores" required></div><div><label>入金日</label><input id="payDate" type="date" required></div><div><label>入金額</label><input id="payAmount" type="number" min="1" required></div><div><label>備考</label><input id="payNote"></div></div><button class="primary">入金を登録</button></form><div id="paymentTable" class="scroll"></div></div></div><div id="admin" class="hidden"><div class="panel"><h2>管理者専用</h2><p>売上・製造・在庫・経費などをまとめて保存できます。</p><div id="financialSummary" class="scroll"></div><button id="exportAll" class="primary" type="button">全データをJSONでバックアップ</button><div class="tiles"><button data-page="expenses">経費・立替精算</button><button data-page="settings">担当者・設定</button><button data-page="sales">売上管理</button><button data-page="production">製造管理</button></div></div></div><div id="expenses" class="hidden"><div class="panel"><h2>経費管理</h2><form id="expenseForm"><div class="grid"><div><label>日付</label><input id="exDate" type="date" required></div><div><label>区分</label><select id="exCategory"><option>ブース制作費</option><option>商品製作費</option><option>その他</option></select></div><div><label>内容</label><input id="exDescription" required></div><div><label>金額</label><input id="exAmount" type="number" min="1" required></div><div><label>立替者</label><input id="exPayer" required></div><div><label>状態</label><select id="exPaid"><option value="false">未精算</option><option value="true">精算済</option></select></div></div><button class="primary">経費を登録</button></form><div id="expenseSummary"></div><h3>立替者別の未精算額</h3><div id="payerTable" class="scroll"></div><div id="expenseTable" class="scroll"></div></div></div><div id="settings" class="hidden"><div class="panel"><h2>販売担当者の管理</h2><form id="operatorForm" class="grid"><input id="newOperator" placeholder="担当者名" required maxlength="40"><button class="primary">担当者を追加</button></form><div id="operatorTable"></div></div></div></section></main><dialog id="saleDetail" style="width:min(720px,94vw);max-height:85vh;overflow:auto;border:1px solid #cfc8d5;border-radius:15px;padding:20px"><h2>会計明細</h2><div id="saleDetailBody"></div><form method="dialog"><button>閉じる</button></form></dialog><dialog id="adminAuth"><form method="dialog"><h2>管理者の再認証</h2><label for="adminPassword">管理者アカウントのパスワード</label><input id="adminPassword" type="password" autocomplete="current-password"><p><button value="cancel">キャンセル</button> <button class="primary" value="authorize">認証する</button></p></form></dialog><script type="module">
-const status = document.getElementById('loginError');
-const timeout = setTimeout(() => {
-  status.textContent = 'ログイン機能の読み込みに時間がかかっています。ネット接続を確認してください。';
-}, 12000);
-import('./app.js?v=2026.12.01.1').then(() => {
-  clearTimeout(timeout);
-  status.textContent = '';
-  document.getElementById('loginButton').disabled = false;
-}).catch(error => {
-  clearTimeout(timeout);
-  status.textContent = 'ログイン機能を起動できませんでした。詳細：' + error.message;
-  status.classList.add('danger');
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>絹彩喜｜説明資料</title>
+<style>
+*{box-sizing:border-box}html{scroll-snap-type:y proximity;scroll-padding-top:5rem}body{margin:0;background:#f8f6f9;color:#30283c;font:16px/1.7 system-ui,sans-serif}header{position:sticky;top:0;z-index:2;background:#453a56;color:white;padding:.65rem 1rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}header strong{margin-right:auto}button,a.action{font:inherit;cursor:pointer;border:1px solid #ded6e4;border-radius:9px;background:white;color:#453a56;padding:.45rem .8rem;text-decoration:none;display:inline-block}main{max-width:1150px;margin:auto;padding:0 1rem}h1,h2{line-height:1.25}h2{font-size:clamp(1.5rem,4vw,2.5rem);margin:.4rem 0} p{margin:.5rem 0 1rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.65rem}.grid button{min-height:65px;text-align:left}.slide{scroll-snap-align:start;min-height:calc(100svh - 5rem);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:1rem clamp(.5rem,3vw,2rem);border-bottom:1px solid #ded6e4}.slide img{display:block;width:100%;max-height:calc(100svh - 13rem);object-fit:contain;background:white;border-radius:10px}.position{font-size:.85rem;color:#655d70}nav{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.slide nav{margin-top:.8rem}table{border-collapse:collapse}th,td{padding:.55rem .9rem;border-bottom:1px solid #ded6e4;text-align:left}[hidden]{display:none!important}body.present header{display:none}body.present .slide{min-height:100svh}body.present{padding-bottom:3rem}#exit{position:fixed;right:.65rem;bottom:.65rem;z-index:3}@media(max-width:600px){html{scroll-padding-top:8rem}.slide{min-height:calc(100svh - 8rem)}}
+</style>
+<header><strong>KISAKI / 説明資料</strong><a class="action" href="../">統合管理・POSへ</a><button id="list" hidden>資料一覧</button><button id="offline">端末に保存</button><button id="present" hidden>全画面表示</button></header>
+<main>
+<p id="status" role="status" hidden></p>
+<section id="modes"><h1>閲覧モード</h1><div class="grid"><button data-mode="public">一般来場者向け<br>商品・香り・企業紹介</button><button data-mode="judge">審査員向け<br>開発背景・市場調査・デジタル経営</button></div></section>
+<section id="menu" hidden><button id="switch">← モード選択</button><h1 id="title"></h1><div class="grid" id="tiles"></div></section>
+<section id="viewer" aria-label="説明資料" hidden></section>
+</main>
+<button id="exit" hidden>全画面を終了</button>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const items = [
+  ['会社紹介',1],['貴族時間・4種類の香り',2],['群馬とシルク',3],
+  ['肌悩みと開発背景',4,true],['市場調査：全体',5,true],['市場調査：注目項目',6,true],
+  ['商品・価格','product'],['提携企業',8],['スキンケアについての質問',9],
+  ['全成分','ingredients'],['フィブロイン','fibroin'],['絹彩喜の理念','concept'],
+  ['弊社の強み','strength'],['公式ホームページ','hp'],['自社開発POSレジ','pos',true],
+  ['統合管理システム','management',true],['活動報告','reports'],['販売店舗','stores']
+];
+const pages = {
+  product: '<p>群馬県産シルク由来の保湿成分を取り入れた化粧水とクリーム。セットではそれぞれの香りを選べます。</p><table><tr><th scope="row">化粧水 20 mL</th><td>650円</td></tr><tr><th scope="row">クリーム 5 g</th><td>650円</td></tr><tr><th scope="row">化粧水＋クリーム</th><td>1,200円</td></tr></table><p>価格は税別です。肌に合わない場合は使用を中止してください。</p>',
+  ingredients: '<h3>化粧水</h3><p>シルク抽出液、香料</p><h3>クリーム</h3><p>シルク抽出液、白色ワセリン、タルク、ミネラルオイル、香料</p>',
+  fibroin: '<p>フィブロインは、シルクを構成するたんぱく質の一つです。絹彩喜ではシルク由来の保湿成分に着目しました。化粧水20 mLに使うシルクは繭約7個分です。</p><a class="action" href="https://kisaki-kyoai.com/fibroin/">公式HPの解説</a>',
+  concept: '<h3>肌の弱さをあきらめの理由にさせない</h3><p>肌悩みを持つ方のスキンケアの選択肢を広げることを目指します。</p>',
+  strength: '<p>群馬のシルクを活かした商品開発と株式会社ラヴィドールとの連携。試しやすいサイズと4種類の香りに加え、販売や在庫の管理にもデジタル技術を取り入れています。</p>',
+  hp: '<a class="action" href="https://kisaki-kyoai.com/">絹彩喜の公式サイト</a>',
+  reports: '<a class="action" href="https://kisaki-kyoai.com/reports/">活動報告一覧</a>',
+  stores: '<a class="action" href="https://kisaki-kyoai.com/stores/">販売店舗一覧</a>',
+  pos: '<p>商品の選択、カートへの追加、お預かり金の入力からお釣りの計算まで試せます。</p><a class="action" href="demo.html?view=pos">POSレジのデモを開く</a>',
+  management: '<p>販売・製造・在庫・経費を一つの画面から管理します。デモではサンプルデータを表示します。</p><a class="action" href="demo.html">統合管理システムのデモを開く</a>'
+};
+function exitPresentation() {
+  document.body.classList.remove('present');
+  $('exit').hidden = true;
+}
+function screen(id) {
+  for (const name of ['modes','menu','viewer']) $(name).hidden = name !== id;
+  $('list').hidden = $('present').hidden = id !== 'viewer';
+  if (id !== 'viewer') exitPresentation();
+  window.scrollTo(0,0);
+}
+function openSlide(index) {
+  screen('viewer');
+  $('slide-' + index).scrollIntoView({block:'start'});
+}
+function choose(mode) {
+  const active = items.filter(item => mode === 'judge' || !item[2]);
+  $('title').textContent = mode === 'judge' ? '審査員向け資料' : '一般来場者向け資料';
+  $('tiles').replaceChildren(...active.map(([title], index) => {
+    const button = document.createElement('button');
+    button.textContent = title;
+    button.onclick = () => openSlide(index);
+    return button;
+  }));
+  $('viewer').replaceChildren(...active.map(([title,key], index) => {
+    const slide = document.createElement('article');
+    slide.className = 'slide';
+    slide.id = 'slide-' + index;
+    const content = typeof key === 'number' ? '<img src="page-' + key + '.png" alt="' + title + '">' : pages[key];
+    const prev = index > 0 ? '<a class="action" href="#slide-' + (index-1) + '">↑ 前へ</a>' : '';
+    const next = index+1 < active.length ? '<a class="action" href="#slide-' + (index+1) + '">↓ 次へ</a>' : '<button type="button">資料一覧へ</button>';
+    slide.innerHTML = '<span class="position">' + (index+1) + ' / ' + active.length + '</span><h2>' + title + '</h2>' + content + '<nav aria-label="資料の移動">' + prev + next + '</nav>';
+    const end = slide.querySelector('button');
+    if (end) end.onclick = () => screen('menu');
+    return slide;
+  }));
+  screen('menu');
+}
+document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => choose(button.dataset.mode));
+$('switch').onclick = () => screen('modes');
+$('list').onclick = () => screen('menu');
+$('present').onclick = () => {
+  document.body.classList.add('present');
+  $('exit').hidden = false;
+};
+$('exit').onclick = exitPresentation;
+document.addEventListener('keydown', event => { if (event.key === 'Escape') exitPresentation(); });
+function restoreFromDemo() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('mode') === 'judge') {
+    choose('judge');
+    if (params.has('slide') && $('slide-' + params.get('slide'))) openSlide(Number(params.get('slide')));
+  }
+}
+$('viewer').addEventListener('click', event => {
+  const link = event.target.closest('a[href^="demo.html"]');
+  if (!link) return;
+  const url = new URL(link.href);
+  url.searchParams.set('slide', event.target.closest('.slide').id.slice(6));
+  link.href = url.href;
 });
-</script></html>
+$('offline').onclick = async () => {
+  const status = $('status');
+  status.hidden = false;
+  status.textContent = '資料を保存しています…';
+  try {
+    if (!navigator.serviceWorker) throw new Error('HTTPSでページを開いてください');
+    const registration = await navigator.serviceWorker.register('./sw.js');
+    const worker = registration.installing || registration.waiting || registration.active;
+    if (!worker) throw new Error('保存を開始できませんでした');
+    if (worker.state !== 'activated') await new Promise((resolve, reject) => {
+      function verify() {
+        if (worker.state === 'activated') resolve();
+        if (worker.state === 'redundant') reject(new Error('資料を読み込めませんでした'));
+      }
+      worker.addEventListener('statechange', verify);
+      verify();
+    });
+    status.textContent = '資料を保存しました。公式サイトとデモの商品画像には通信が必要です。';
+  } catch (error) {
+    status.textContent = '保存できませんでした。' + error.message;
+  }
+};
+restoreFromDemo();
+</script>
+</html>
