@@ -54,7 +54,7 @@ async function records(table){ensureOnline();return (await getDocs(collection(db
 async function transact(fn){ensureOnline();if(busy)throw Error('処理中です');busy=true;try{return await runTransaction(db,fn)}finally{busy=false}}
 async function safeAction(fn){try{await fn()}catch(e){notice(e.message||'処理に失敗しました',true)}finally{if(page==='pos')renderCart()}}
 const protectedPages=['sales','production','consignment','admin','expenses','settings'];
-function show(p){if(!logged){$('login').classList.remove('hidden');$('home').classList.add('hidden');$('workspace').classList.add('hidden');return}if(p==='stock'&&!canWrite){notice('管理者権限が必要です',true);return}if(protectedPages.includes(p)&&(!canWrite||!protectedAccess)){notice('管理者認証が必要です',true);return}page=p;$('login').classList.add('hidden');$('home').classList.toggle('hidden',p!=='home');$('workspace').classList.toggle('hidden',p==='home');for(const name of ['pos','stock','sales','production','consignment','admin','expenses','settings'])$(name).classList.toggle('hidden',p!==name);$('pageTitle').textContent={pos:'POSレジ',stock:'在庫管理',sales:'売上管理',production:'製造管理',consignment:'委託販売管理',admin:'管理者専用',expenses:'経費管理',settings:'担当者・設定'}[p]||'';if(p==='home'){if(canWrite)refreshHome();else $('stats').replaceChildren();}else refreshPage();window.scrollTo(0,0)}
+function show(p){if(!logged){$('login').classList.remove('hidden');$('home').classList.add('hidden');$('workspace').classList.add('hidden');return}if(p==='stock'&&!canWrite){notice('管理者権限が必要です',true);return}if(protectedPages.includes(p)&&(!canWrite||!protectedAccess)){notice('管理者認証が必要です',true);return}page=p;$('login').classList.add('hidden');$('home').classList.toggle('hidden',p!=='home');$('workspace').classList.toggle('hidden',p==='home');for(const name of ['pos','stock','sales','production','consignment','admin','expenses','settings','documents'])$(name).classList.toggle('hidden',p!==name);$('pageTitle').textContent={pos:'POSレジ',documents:'社内資料',stock:'在庫管理',sales:'売上管理',production:'製造管理',consignment:'委託販売管理',admin:'管理者専用',expenses:'経費管理',settings:'担当者・設定'}[p]||'';if(p==='home'){if(canWrite)refreshHome();else $('stats').replaceChildren();}else refreshPage();window.scrollTo(0,0)}
 async function stepUp() {
   if (!canWrite) {
     if (busy || checkoutInFlight || pendingCheckout) throw Error('会計を完了してください');
@@ -138,6 +138,7 @@ onAuthStateChanged(auth, user => {
     return;
   }
   logged = false;
+  clearDocuments();
   salesCache = []; salesOperators = []; salesConsignments = []; coPrices.clear();
   for (const id of ['salesTable','salesSummary','productSales','scentSales','salesRanking','productionTable','coTable','paymentTable','expenseTable','expenseSummary','payerTable','operatorTable','financialSummary','saleDetailBody']) { if ($(id)) $(id).replaceChildren(); }
   if ($('saleDetail')?.open) $('saleDetail').close();
@@ -159,7 +160,39 @@ document.querySelectorAll('[data-page]').forEach(button => {
     show(target);
   });
 });
-async function refreshPage(){try{if(page==='pos')await refreshPos();if(page==='stock')await refreshStock();if(page==='sales')await refreshSales();if(page==='production')await refreshProduction();if(page==='consignment')await refreshConsignment();if(page==='expenses')await refreshExpenses();if(page==='settings')await refreshOperators();if(page==='admin')await refreshFinancials()}catch(e){notice(e.message,true)}}
+function clearDocuments() {
+  for (const key of ['terms', 'guide']) {
+    $('documents-' + key).textContent = '';
+    $('documents-' + key + '-panel').hidden = true;
+  }
+  $('documents-status').textContent = '';
+}
+
+async function refreshDocuments() {
+  const user = auth.currentUser;
+  clearDocuments();
+  $('documents-status').textContent = '社内資料を読み込んでいます…';
+  try {
+    const snapshot = await getDocFromServer(doc(db, 'internalDocuments', 'retail'));
+    if (auth.currentUser !== user || page !== 'documents') return;
+    const contents = snapshot.data();
+    if (!contents || !['terms', 'guide'].every(key => typeof contents[key] === 'string' && contents[key])) {
+      $('documents-status').textContent = '社内資料は準備中です。';
+      return;
+    }
+    for (const key of ['terms', 'guide']) {
+      $('documents-' + key).textContent = contents[key];
+      $('documents-' + key + '-panel').hidden = false;
+    }
+    $('documents-status').textContent = '';
+  } catch {
+    if (auth.currentUser === user && page === 'documents') {
+      $('documents-status').textContent = '社内資料を開けません。接続とログイン状態を確認してください。';
+    }
+  }
+}
+
+async function refreshPage(){try{if(page==='documents')await refreshDocuments();if(page==='pos')await refreshPos();if(page==='stock')await refreshStock();if(page==='sales')await refreshSales();if(page==='production')await refreshProduction();if(page==='consignment')await refreshConsignment();if(page==='expenses')await refreshExpenses();if(page==='settings')await refreshOperators();if(page==='admin')await refreshFinancials()}catch(e){notice(e.message,true)}}
 async function refreshFinancials() {
   const [sales, consignments, payments, expenses] = await Promise.all(
     ['sales', 'consignment', 'payments', 'expenses'].map(records));
