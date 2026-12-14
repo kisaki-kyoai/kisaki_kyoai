@@ -1,5 +1,5 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
-import {getAuth,signInWithEmailAndPassword,EmailAuthProvider,reauthenticateWithCredential,getIdTokenResult,signOut,setPersistence,browserSessionPersistence,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
+import {getAuth,signInWithEmailAndPassword,EmailAuthProvider,reauthenticateWithCredential,signOut,setPersistence,browserSessionPersistence,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import {getFirestore,collection,doc,getDocs,getDocFromServer,query,where,runTransaction,setDoc,deleteDoc,updateDoc} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import {config} from './firebase-config.js';
 const app = initializeApp(config), auth = getAuth(app), db = getFirestore(app);
@@ -22,29 +22,25 @@ function savePending(checkout) {
   pendingCheckout = checkout;
 }
 
-const existingAdmins = new Set(["Js1P2zEYrLf3svFebllofJrXyhd2", "AXjatnXPsgQZ0QCjOt8x64Q08GH3"]);
-function isAdmin(user, claims) {
-  return existingAdmins.has(user.uid) || claims.kisakiAdmin === true;
-}
+const ownerUid = 'Js1P2zEYrLf3svFebllofJrXyhd2';
+const isAdmin = (user, member) => user.uid === ownerUid || member?.role === 'admin';
 
 async function restoreSession(user) {
-  const {claims} = await getIdTokenResult(user, true);
-  const memberRecord = isAdmin(user, claims) ? null : await getDocFromServer(doc(db, 'members', user.uid));
-  if (!isAdmin(user, claims) && !(memberRecord?.exists() && memberRecord.data().active === true)) {
+  const member = user.uid === ownerUid ? null :
+    (await getDocFromServer(doc(db, 'members', user.uid))).data();
+  if (user.uid !== ownerUid && !(member?.active === true && ['admin', 'pos'].includes(member.role))) {
     await signOut(auth);
     throw Error('このアカウントには利用権限がありません');
   }
   pendingCheckout = JSON.parse(localStorage.getItem(checkoutKey()) || 'null');
-  canWrite = isAdmin(user, claims);
+  canWrite = isAdmin(user, member);
   canCheckout = true;
   $('logout').textContent = 'アカウント切替 / ログアウト';
   logged = true;
-  protectedAccess = canWrite;
+  protectedAccess = false;
   document.querySelectorAll('[data-page]').forEach(button => {
     const target = button.dataset.page;
-    button.disabled = false;
-    if (!canWrite && protectedPages.includes(target)) button.title = '管理者アカウントへの切り替えが必要です';
-    else button.removeAttribute('title');
+    button.classList.toggle('hidden', !canWrite && (protectedPages.includes(target) || target === 'stock'));
   });
   show(pendingCheckout ? 'pos' : 'home');
 }
@@ -58,7 +54,7 @@ async function records(table){ensureOnline();return (await getDocs(collection(db
 async function transact(fn){ensureOnline();if(busy)throw Error('処理中です');busy=true;try{return await runTransaction(db,fn)}finally{busy=false}}
 async function safeAction(fn){try{await fn()}catch(e){notice(e.message||'処理に失敗しました',true)}finally{if(page==='pos')renderCart()}}
 const protectedPages=['sales','production','consignment','admin','expenses','settings'];
-function show(p){if(!logged){$('login').classList.remove('hidden');$('home').classList.add('hidden');$('workspace').classList.add('hidden');return}if(protectedPages.includes(p)&&!protectedAccess){notice('管理者認証が必要です',true);return}page=p;$('login').classList.add('hidden');$('home').classList.toggle('hidden',p!=='home');$('workspace').classList.toggle('hidden',p==='home');for(const name of ['pos','stock','sales','production','consignment','admin','expenses','settings'])$(name).classList.toggle('hidden',p!==name);$('pageTitle').textContent={pos:'POSレジ',stock:'在庫管理',sales:'売上管理',production:'製造管理',consignment:'委託販売管理',admin:'管理者専用',expenses:'経費管理',settings:'担当者・設定'}[p]||'';if(p==='home')refreshHome();else refreshPage();window.scrollTo(0,0)}
+function show(p){if(!logged){$('login').classList.remove('hidden');$('home').classList.add('hidden');$('workspace').classList.add('hidden');return}if(p==='stock'&&!canWrite){notice('管理者権限が必要です',true);return}if(protectedPages.includes(p)&&(!canWrite||!protectedAccess)){notice('管理者認証が必要です',true);return}page=p;$('login').classList.add('hidden');$('home').classList.toggle('hidden',p!=='home');$('workspace').classList.toggle('hidden',p==='home');for(const name of ['pos','stock','sales','production','consignment','admin','expenses','settings'])$(name).classList.toggle('hidden',p!==name);$('pageTitle').textContent={pos:'POSレジ',stock:'在庫管理',sales:'売上管理',production:'製造管理',consignment:'委託販売管理',admin:'管理者専用',expenses:'経費管理',settings:'担当者・設定'}[p]||'';if(p==='home'){if(canWrite)refreshHome();else $('stats').replaceChildren();}else refreshPage();window.scrollTo(0,0)}
 async function stepUp() {
   if (!canWrite) {
     if (busy || checkoutInFlight || pendingCheckout) throw Error('会計を完了してください');
@@ -82,8 +78,12 @@ async function stepUp() {
   if (dialog.returnValue !== 'authorize' || !value || !user) return false;
   try {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, value));
-    const {claims} = await getIdTokenResult(user, true);
-    if (!isAdmin(user, claims)) throw Error('管理者権限がありません');
+    const member = user.uid === ownerUid ? null :
+      (await getDocFromServer(doc(db, 'members', user.uid))).data();
+    if (auth.currentUser?.uid !== user.uid ||
+        !(user.uid === ownerUid || (member?.active === true && isAdmin(user, member)))) {
+      throw Error('管理者権限がありません');
+    }
     protectedAccess = true;
     return true;
   } catch {

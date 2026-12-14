@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function role(expected) {
+      let member = /databases/$(database)/documents/members/$(request.auth.uid);
+      return exists(member) && get(member).data.active == true
+        && get(member).data.role == expected;
+    }
+
+    function admin() {
+      return request.auth != null &&
+        (request.auth.uid == 'Js1P2zEYrLf3svFebllofJrXyhd2' || role('admin'));
+    }
+
+    function cashier() {
+      return request.auth != null && role('pos');
+    }
+
+    function ownsSaleId(id) {
+      return id.matches(request.auth.uid + '_[A-Za-z0-9]{20}');
+    }
+
+    function checkoutStockUpdate(path) {
+      let saleId = request.resource.data.get('lastSale', '');
+      let salePath = /databases/$(database)/documents/sales/$(saleId);
+      let sale = getAfter(salePath).data;
+      let change = sale.changes[path];
+      return ownsSaleId(saleId) && !exists(salePath)
+        && sale.createdBy == request.auth.uid && sale.voided == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty', 'lastSale'])
+        && request.resource.data.qty is int && request.resource.data.qty >= 0
+        && request.resource.data.qty < resource.data.qty
+        && change.before == resource.data.qty && change.after == request.resource.data.qty;
+    }
+
+    match /members/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /inventory/{id} {
+      allow read: if admin() || cashier();
+      allow create: if admin();
+      allow update: if admin() || (cashier() && checkoutStockUpdate('inventory/' + id));
+    }
+
+    match /lots/{id} {
+      allow read: if admin() || cashier();
+      allow create: if admin();
+      allow update: if admin() || (cashier() && checkoutStockUpdate('lots/' + id));
+    }
+
+    match /sales/{id} {
+      allow get: if admin() || (cashier() && ownsSaleId(id)
+        && (resource == null || resource.data.createdBy == request.auth.uid));
+      allow list: if admin();
+      allow create: if (admin() || (cashier() && ownsSaleId(id)
+          && request.resource.data.items is list
+          && request.resource.data.items.size() >= 1
+          && request.resource.data.items.size() <= 8
+          && request.resource.data.changes is map
+          && request.resource.data.changes.size() >= 2
+          && request.resource.data.changes.size() <= 8))
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.voided == false;
+      allow update: if admin()
+        && resource.data.voided == false && request.resource.data.voided == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voided', 'voidedAt']);
+    }
+
+    match /production/{id} {
+      allow read, create: if admin();
+    }
+
+    match /consignment/{id} {
+      allow read, create, update: if admin();
+    }
+
+    match /storeStock/{id} {
+      allow read, create, update: if admin();
+    }
+
+    match /payments/{id} {
+      allow read, create: if admin();
+    }
+
+    match /expenses/{id} {
+      allow read, create: if admin();
+      allow update: if admin()
+        && resource.data.paid == false && request.resource.data.paid == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'paidAt']);
+    }
+
+    match /operators/{id} {
+      allow read: if admin() || cashier();
+      allow write: if admin();
+    }
+  }
+}
