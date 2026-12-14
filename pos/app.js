@@ -1,6 +1,6 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
 import {getAuth,signInWithEmailAndPassword,EmailAuthProvider,reauthenticateWithCredential,signOut,setPersistence,browserSessionPersistence,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
-import {getFirestore,collection,doc,getDocs,getDocFromServer,query,where,runTransaction,setDoc,deleteDoc,updateDoc} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import {Bytes,getFirestore,collection,doc,getDocs,getDocFromServer,query,where,runTransaction,setDoc,deleteDoc,updateDoc} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import {config} from './firebase-config.js';
 const app = initializeApp(config), auth = getAuth(app), db = getFirestore(app);
 const $=id=>document.getElementById(id);
@@ -160,7 +160,92 @@ document.querySelectorAll('[data-page]').forEach(button => {
     show(target);
   });
 });
+const documentPdfs = {
+  'sales-guide': '販売先交渉ガイドライン',
+  'settlement-form': '月次販売数集計・精算表（記入用）'
+};
+const documentPdfUrls = new Set();
+
+function clearDocumentPdfs() {
+  for (const url of documentPdfUrls) URL.revokeObjectURL(url);
+  documentPdfUrls.clear();
+  $('documents-pdfs').replaceChildren();
+  $('documents-pdf-status').textContent = '';
+  $('documents-pdf-file').value = '';
+  $('documents-pdf-admin').hidden = true;
+}
+
+async function refreshDocumentPdfs(user) {
+  $('documents-pdf-admin').hidden = !canWrite;
+  const status = $('documents-pdf-status');
+  status.textContent = 'PDFを確認しています…';
+  try {
+    const snapshots = await Promise.all(Object.keys(documentPdfs).map(id =>
+      getDocFromServer(doc(db, 'internalDocuments', id))));
+    if (auth.currentUser !== user || page !== 'documents') return;
+    const list = $('documents-pdfs');
+    list.replaceChildren();
+    for (const snapshot of snapshots) {
+      if (!snapshot.exists()) continue;
+      const content = snapshot.data().pdf;
+      if (!(content instanceof Bytes)) continue;
+      const url = URL.createObjectURL(new Blob([content.toUint8Array()], {type: 'application/pdf'}));
+      documentPdfUrls.add(url);
+      const row = document.createElement('p');
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = documentPdfs[snapshot.id] + '（PDFを開く）';
+      const download = document.createElement('a');
+      download.href = url;
+      download.download = documentPdfs[snapshot.id] + '.pdf';
+      download.textContent = 'ダウンロード';
+      row.append(link, '　', download);
+      list.append(row);
+    }
+    status.textContent = list.childElementCount ? '' : '公開済みのPDFはありません。';
+  } catch {
+    if (auth.currentUser === user && page === 'documents') status.textContent = 'PDF一覧を開けませんでした。';
+  }
+}
+
+$('documents-pdf-upload').onclick = async () => {
+  const user = auth.currentUser;
+  if (!canWrite || !user) return;
+  const input = $('documents-pdf-file');
+  const file = input.files[0];
+  const id = $('documents-pdf-kind').value;
+  const status = $('documents-pdf-status');
+  if (!Object.hasOwn(documentPdfs, id) || !file || file.size > 950000 || file.size < 8) {
+    status.textContent = '950 KB以下のPDFを選択してください。';
+    return;
+  }
+  const button = $('documents-pdf-upload');
+  button.disabled = true;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') {
+      status.textContent = 'PDFの形式を確認してください。';
+      return;
+    }
+    if (auth.currentUser !== user || page !== 'documents') return;
+    await setDoc(doc(db, 'internalDocuments', id), {pdf: Bytes.fromUint8Array(bytes)});
+    if (auth.currentUser !== user || page !== 'documents') return;
+    clearDocumentPdfs();
+    await refreshDocumentPdfs(user);
+    if (auth.currentUser === user && page === 'documents' && !status.textContent) {
+      status.textContent = documentPdfs[id] + 'を登録しました。';
+    }
+  } catch {
+    if (auth.currentUser === user && page === 'documents') status.textContent = 'PDFを登録できませんでした。';
+  } finally {
+    button.disabled = false;
+  }
+};
+
 function clearDocuments() {
+  clearDocumentPdfs();
   for (const key of ['terms', 'guide']) {
     $('documents-' + key).textContent = '';
     $('documents-' + key + '-panel').hidden = true;
@@ -171,6 +256,7 @@ function clearDocuments() {
 async function refreshDocuments() {
   const user = auth.currentUser;
   clearDocuments();
+  void refreshDocumentPdfs(user);
   $('documents-status').textContent = '社内資料を読み込んでいます…';
   try {
     const snapshot = await getDocFromServer(doc(db, 'internalDocuments', 'retail'));

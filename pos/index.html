@@ -29,6 +29,19 @@
 </div>
 <div class="tiles sub-tiles"><button data-page="documents">社内資料</button><button data-page="sales">売上管理</button><button data-page="stock">在庫確認</button><button data-page="production">製造管理</button><button data-page="consignment">委託販売</button><button data-page="admin">管理者専用</button></div></div><p class="muted">オンライン優先。通信障害時は安全のため会計確定を停止します。復旧後に再開してください。</p></section><section id="workspace" class="hidden"><div class="flex"><button id="back">← ホーム</button><h2 id="pageTitle"></h2></div><div id="pos" class="hidden"><div class="panel"><h2>販売担当者</h2><div class="grid"><div><select id="operator"><option value="">担当者を選択</option></select></div><button id="operatorLogout">担当者ログアウト</button></div></div><div class="panel"><h2>商品を選択</h2><div class="products"><button data-kind="lotion">化粧水<br>650円</button><button data-kind="cream">クリーム<br>650円</button><button data-kind="set" class="active">セット<br>1,200円</button></div><div class="grid"><div><label id="firstScentLabel">化粧水の香り</label><div id="scent1" class="scent"></div></div><div id="second"><label>クリームの香り</label><div id="scent2" class="scent"></div></div></div><div class="flex qty-row"><label for="qty">数量</label><div class="qty-controls"><button id="qtyMinus" type="button" aria-label="数量を減らす">−</button><input id="qty" type="number" value="1" min="1" max="999" inputmode="numeric"><button id="qtyPlus" type="button" aria-label="数量を増やす">＋</button></div></div><p id="stockHint" class="muted"></p><button class="primary" id="addCart">＋ カートに追加</button></div><div class="panel"><h2>お会計</h2><div id="cart"></div><div class="flex"><strong>合計</strong><strong class="big" id="total">0円</strong></div><div class="flex"><label for="cash">お預かり金</label><button type="button" id="openCustomer">客面表示を開く</button></div><div class="products"><button data-cash="exact">ちょうど</button><button data-cash="1000">1,000円</button><button data-cash="5000">5,000円</button></div><input id="cash" type="number" min="0" inputmode="numeric" placeholder="金額を入力"><fieldset id="cashKeypad" class="cash-keypad" aria-label="お預かり金の数字キー"><button type="button" data-cash-key="1">1</button><button type="button" data-cash-key="2">2</button><button type="button" data-cash-key="3">3</button><button type="button" data-cash-key="4">4</button><button type="button" data-cash-key="5">5</button><button type="button" data-cash-key="6">6</button><button type="button" data-cash-key="7">7</button><button type="button" data-cash-key="8">8</button><button type="button" data-cash-key="9">9</button><button type="button" data-cash-key="clear">クリア</button><button type="button" data-cash-key="0">0</button><button type="button" data-cash-key="backspace">1桁削除</button></fieldset><p id="change"></p><button class="primary" id="checkout">会計を確定</button><button id="clearCart">カートを空にする</button><p id="pendingInfo" role="status"></p><button id="checkPending" type="button">会計状態を確認</button></div></div><section id="documents" class="hidden" aria-label="社内資料">
 <p id="documents-status" role="status"></p>
+<article class="panel">
+<h2>PDF資料</h2>
+<div id="documents-pdfs"></div>
+<p id="documents-pdf-status" role="status"></p>
+<fieldset id="documents-pdf-admin" hidden>
+<legend>PDFの登録・差し替え（管理者）</legend>
+<label for="documents-pdf-kind">資料</label>
+<select id="documents-pdf-kind"><option value="sales-guide">販売先交渉ガイドライン</option><option value="settlement-form">月次販売数集計・精算表（記入用）</option></select>
+<label for="documents-pdf-file">PDFファイル</label>
+<input id="documents-pdf-file" type="file" accept=".pdf,application/pdf">
+<button type="button" id="documents-pdf-upload">登録する</button>
+</fieldset>
+</article>
 <article class="panel" id="documents-terms-panel" hidden><h2>貴族時間 お取引規約</h2><div id="documents-terms" class="document-text"></div></article>
 <article class="panel" id="documents-guide-panel" hidden><h2>月次販売数集計・精算表の記入方法</h2><div id="documents-guide" class="document-text"></div></article>
 </section>
@@ -37,7 +50,7 @@ const status = document.getElementById('loginError');
 const timeout = setTimeout(() => {
   status.textContent = 'ログイン機能の読み込みに時間がかかっています。ネット接続を確認してください。';
 }, 12000);
-import('./app.js?v=2026.12.14.2').then(() => {
+import('./app.js?v=2026.12.14.3').then(() => {
   clearTimeout(timeout);
   status.textContent = '';
   document.getElementById('loginButton').disabled = false;

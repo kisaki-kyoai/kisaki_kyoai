@@ -41,6 +41,14 @@ service cloud.firestore {
       allow get: if admin() || cashier();
     }
 
+    match /internalDocuments/{id} {
+      allow get: if id in ['sales-guide', 'settlement-form'] && (admin() || cashier());
+      allow create, update: if id in ['sales-guide', 'settlement-form'] && admin()
+        && request.resource.data.keys().hasOnly(['pdf'])
+        && request.resource.data.pdf is bytes
+        && request.resource.data.pdf.size() <= 950000;
+    }
+
     match /inventory/{id} {
       allow read: if admin() || cashier();
       allow create: if admin();
